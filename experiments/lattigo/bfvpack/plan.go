@@ -2,10 +2,8 @@ package bfvpack
 
 import "fmt"
 
-// Param is a BFV parameter candidate used by the capacity planner. RowSlots is
-// N/2 because BFV RotateColumns is cyclic within each of the two N/2 slot
-// halves; the row-major layouts here keep all data in the first half so a
-// rotation never crosses the half boundary.
+// Param describes a BFV parameter set for the capacity planner.
+// RowSlots is N/2, since column rotations operate within each half.
 type Param struct {
 	Name     string
 	LogN     int
@@ -13,7 +11,6 @@ type Param struct {
 	RowSlots int
 }
 
-// ParamByName returns the registry entry for a parameter set name.
 func ParamByName(name string) (Param, bool) {
 	for _, p := range Params {
 		if p.Name == name {
@@ -23,25 +20,21 @@ func ParamByName(name string) (Param, bool) {
 	return Param{}, false
 }
 
-// Params is the fixed registry of pinned-backend parameter sets (t=65537 for
-// all, so F_p is identical across them). PN16 is intentionally absent: it is not
-// a pinned default and must not be silently introduced.
+// Params lists the BFV parameter sets considered by the capacity planner.
 var Params = []Param{
 	{"PN13QP218", 13, 8192, 4096},
 	{"PN14QP438", 14, 16384, 8192},
 	{"PN15QP880", 15, 32768, 16384},
 }
 
-// Strategy names.
 const (
 	StrategySingleCt = "single_ct"
 	StrategyTiled    = "tiled"
 	StrategyBlocked  = "blocked"
 )
 
-// MatmulPlan is the deterministic capacity/packing decision for one
-// public-right matmul configuration. It is pure data derived from dimensions
-// and the parameter registry, so it is unit-testable without any HE object.
+// MatmulPlan describes the packing strategy and tile counts for a matrix
+// multiplication configuration.
 type MatmulPlan struct {
 	Scheme       string `json:"scheme"`
 	N            int    `json:"n"`
@@ -51,11 +44,11 @@ type MatmulPlan struct {
 
 	LogicalRows int `json:"logical_rows"` // n + checksum rows
 
-	BaseParam string `json:"base_param"` // the single comparison group
+	BaseParam string `json:"base_param"` // fixed parameter set for evaluation
 
 	SingleCtDim    int    `json:"single_ct_dim"`
 	SingleCtSlots  int    `json:"single_ct_slots"`
-	SingleCtParam  string `json:"single_ct_param"`   // smallest param holding one ciphertext, "" if none in registry
+	SingleCtParam  string `json:"single_ct_param"`   // smallest parameter set that fits the layout, or "" if none
 	SingleCtBaseOK bool   `json:"single_ct_base_ok"` // fits one ciphertext at BaseParam
 
 	TileSize       int  `json:"tile_size"`
@@ -90,11 +83,8 @@ func maxInt(xs ...int) int {
 	return m
 }
 
-// PlanMatmul computes the packing strategy for a public-right matmul of an
-// (n+checksumRows) x d confidential operand by a public d x ell operand, with a
-// chosen base comparison parameter set and tiling block size. The decision is:
-// prefer a single ciphertext at baseParam; otherwise tile at baseParam;
-// otherwise blocked.
+// PlanMatmul selects single-ciphertext packing or tiling at baseParam.
+// If neither is feasible, it reports a blocked configuration.
 func PlanMatmul(scheme string, n, d, ell, checksumRows, tileSize int, baseParam string) MatmulPlan {
 	bp, ok := ParamByName(baseParam)
 	if !ok {
@@ -105,7 +95,6 @@ func PlanMatmul(scheme string, n, d, ell, checksumRows, tileSize int, baseParam 
 		LogicalRows: n + checksumRows, BaseParam: baseParam, TileSize: tileSize,
 	}
 
-	// Single-ciphertext square-packed layout.
 	p.SingleCtDim = maxInt(p.LogicalRows, d, ell)
 	p.SingleCtSlots = p.SingleCtDim * p.SingleCtDim
 	for _, cand := range Params {
@@ -116,7 +105,6 @@ func PlanMatmul(scheme string, n, d, ell, checksumRows, tileSize int, baseParam 
 	}
 	p.SingleCtBaseOK = p.SingleCtSlots <= bp.RowSlots
 
-	// Tiled layout at baseParam.
 	p.TileDim = tileSize
 	p.IBlocks = ceilDiv(p.LogicalRows, tileSize)
 	p.KBlocks = ceilDiv(d, tileSize)

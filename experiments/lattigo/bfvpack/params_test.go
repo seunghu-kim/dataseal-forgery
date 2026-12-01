@@ -7,10 +7,7 @@ import (
 	"github.com/ldsec/lattigo/v2/bfv"
 )
 
-// Parameter-drift guard: the pinned BFV parameter sets must keep the exact ring
-// degree, plaintext modulus, and ciphertext/special-prime bit sizes recorded in
-// the security manifest. A silent upstream parameter change (which would
-// invalidate the security analysis) fails this test.
+// Checks that the pinned BFV parameter sets match the experimental configuration.
 func TestParameterManifestDrift(t *testing.T) {
 	cases := []struct {
 		lit                 bfv.ParametersLiteral
@@ -50,7 +47,7 @@ func TestParameterManifestDrift(t *testing.T) {
 	}
 }
 
-// Authentication rows r for the stated configuration, by exact integer rule.
+// Checks the required number of authentication rows using exact integer arithmetic.
 func TestAuthRowsExact(t *testing.T) {
 	// smallest r with p^r >= 2^(32+128), p=65537
 	rhs := new(big.Int).Lsh(big.NewInt(1), 32+128)
