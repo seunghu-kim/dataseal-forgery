@@ -22,7 +22,7 @@ func TestFieldFixtures(t *testing.T) {
 	}
 }
 
-// Kernel fixture: k=(2,3,5), a1=(1,2,0), a2=(0,1,1) -> w1=w2=8, h=(8,8,-8), k^T h=0.
+// Kernel construction: h = w2*a1 - w1*a2, with k^T h = 0 and h != 0.
 func TestKernelFixtureMath(t *testing.T) {
 	k := f.VecFromInts([]int64{2, 3, 5})
 	a := matrix.FromInts(f, [][]int64{{1, 0}, {2, 1}, {0, 1}})
@@ -102,7 +102,6 @@ func TestAdditionHonestAndTamper(t *testing.T) {
 	}
 }
 
-// Square fixture: A=[[1,2],[4,3]], eta=(3,5) -> t=(12,30), z=(144,900).
 func TestSquareFixtureAndVerify(t *testing.T) {
 	a := matrix.FromInts(f, [][]int64{{1, 2}, {4, 3}})
 	e := SquareEncode(f, a, f.VecFromInts([]int64{3, 5}))

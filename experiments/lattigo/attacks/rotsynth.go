@@ -7,8 +7,8 @@ import (
 	"dsfgo/bfvpack"
 )
 
-// DecomposeRotation writes target as a sum of held offsets, greedily taking the
-// largest same-sign offset; it always succeeds when ±1 are held, as in the honest key set.
+// DecomposeRotation greedily decomposes target into available rotation offsets.
+// The decomposition always succeeds when both +1 and -1 are available.
 func DecomposeRotation(target int, generators []int) ([]int, error) {
 	gens := normalizeGenerators(generators)
 	if target == 0 {
@@ -19,7 +19,7 @@ func DecomposeRotation(target int, generators []int) ([]int, error) {
 	}
 	chain := []int{}
 	rem := target
-	maxSteps := abs(target) + 1 // guard; |rem| strictly decreases each step
+	maxSteps := abs(target) + 1 // |rem| decreases at each step
 	for step := 0; rem != 0; step++ {
 		if step > maxSteps {
 			return nil, fmt.Errorf("rotation decomposition for %d did not terminate (remainder %d, generators %v)", target, rem, gens)
@@ -50,8 +50,8 @@ func pickGenerator(rem int, gens []int) (int, bool) {
 	return best, found
 }
 
-// SynthesizedRotation rotates c by target by chaining rotations over held keys
-// only; each step is counted by the operation meter.
+// SynthesizedRotation performs the target rotation using only the available keys.
+// Each rotation is counted by the operation meter.
 func SynthesizedRotation(k bfvpack.Keys, c bfvpack.Cipher, target int, generators []int) (bfvpack.Cipher, []int, error) {
 	chain, err := DecomposeRotation(target, generators)
 	if err != nil {
@@ -63,7 +63,7 @@ func SynthesizedRotation(k bfvpack.Keys, c bfvpack.Cipher, target int, generator
 	}
 	out := c
 	for _, g := range chain {
-		if !held[g] { // defensive: never request a key outside the held set
+		if !held[g] { // Prevent use of unprovisioned keys.
 			return bfvpack.Cipher{}, nil, fmt.Errorf("refusing rotation by %d: not a held generator", g)
 		}
 		out = k.RotateCols(out, g)

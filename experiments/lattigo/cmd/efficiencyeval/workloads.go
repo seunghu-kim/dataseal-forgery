@@ -571,8 +571,7 @@ func runCompose(r bRecord, tm *stageTimer, freq int64, method string, n int, see
 	outputs(r, want, got)
 }
 
-// composeServer is the server circuit; tamper (tests only) modifies the
-// intermediate A*B1 + D.
+// The tamper callback modifies A*B1+D for testing only.
 func composeServer(tm *stageTimer, keys bfvpack.Keys, ea, ed bfvpack.Cipher, p1, p2 bfvpack.PreparedMatmul, tamper func(bfvpack.Cipher) bfvpack.Cipher) bfvpack.Cipher {
 	var ab, sum, out bfvpack.Cipher
 	hook := func(name string, fn func()) {

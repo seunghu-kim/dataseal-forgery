@@ -32,7 +32,6 @@ if (-not (Test-Path $exe)) {
     (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii $shaFile
 } elseif ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() -ne (Get-Content $shaFile).Trim()) { throw 'existing efficiencyeval.exe differs from its recorded hash' }
 
-# Cell: label, workload, method, packing, n, programs, sketch rows, trials, warmups.
 function New-Cell($label, $w, $m, $p, $n, $k, $rows, $trials) {
     [pscustomobject]@{ label = $label; workload = $w; method = $m; packing = $p; n = $n; programs = $k; rows = $rows; trials = $trials; warmups = 1 }
 }
@@ -75,7 +74,8 @@ if ($Campaign -eq 'sketch-r1') {
 }
 if ($Only -ne '') { $cells = @($cells | Where-Object { $_.label -match $Only }) }
 
-# Validate completed cells, allowing only the expected r=1 validation error.
+# Validate completed cells, allowing only the expected security parameter
+# validation error for r = 1.
 function Test-Cell($dir, $rows, $total) {
     $gf = Join-Path $dir 'fair_gates.json'
     if (-not (Test-Path $gf)) { throw "no fair_gates.json in $dir" }

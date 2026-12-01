@@ -1,5 +1,5 @@
-// Package field implements exact arithmetic in F_p (p prime, p < 2^62); the
-// experiments use p = 65537.
+// Package field implements arithmetic in F_p for primes p < 2^62.
+// The experiments use p = 65537.
 package field
 
 import "math/bits"
@@ -80,16 +80,6 @@ func (f Field) FromInt(x int64) uint64 {
 	return uint64(r)
 }
 
-func (f Field) FromU64(x uint64) uint64 { return x % f.p }
-
-// Centered returns the signed representative in (-p/2, p/2].
-func (f Field) Centered(a uint64) int64 {
-	if a > f.p/2 {
-		return int64(a) - int64(f.p)
-	}
-	return int64(a)
-}
-
 func (f Field) Add(a, b uint64) uint64 {
 	s := a + b
 	if s >= f.p {
@@ -105,16 +95,7 @@ func (f Field) Sub(a, b uint64) uint64 {
 	return a + f.p - b
 }
 
-func (f Field) Neg(a uint64) uint64 {
-	if a == 0 {
-		return 0
-	}
-	return f.p - a
-}
-
 func (f Field) Mul(a, b uint64) uint64 { return mulmod(a, b, f.p) }
-
-func (f Field) Pow(a, e uint64) uint64 { return powmod(a, e, f.p) }
 
 // Inv returns the inverse of a by Fermat's little theorem (a^(p-2)).
 func (f Field) Inv(a uint64) uint64 {

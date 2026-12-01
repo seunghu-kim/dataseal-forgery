@@ -1,6 +1,6 @@
-// Package sketch implements the modified scheme (private checksums). The client
-// keeps r secret vectors as the rows of K, so the checksum W = A^T K is stored
-// as K A and the check (Y')^T K = T_f is evaluated as K Y' = T_f.
+// Package sketch implements the modified scheme with private checksums.
+// Secret vectors are stored as rows of K, so checksums are computed as K*A
+// and verification checks K*Y' = T_f.
 package sketch
 
 import (
@@ -25,7 +25,7 @@ func RowsFor(p uint64, lambda uint, qAuth uint64) int {
 	return r
 }
 
-// UniformElem draws a uniform F_p element from the OS CSPRNG via rejection.
+// UniformElem samples uniformly from F_p using rejection sampling and crypto/rand.
 func UniformElem(f field.Field) uint64 {
 	p := f.P()
 	limit := (^uint64(0) / p) * p
@@ -107,7 +107,6 @@ func (p Program) valid() {
 	}
 }
 
-// EvalPlain evaluates on plaintext inputs (reference).
 func (p Program) EvalPlain(f field.Field, inputs map[string]matrix.Mat) matrix.Mat {
 	p.valid()
 	acc := inputs[p[0].Label]

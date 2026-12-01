@@ -21,7 +21,7 @@ type Context struct {
 // NewContext uses PN14QP438 (N=16384, t=65537), the common profile.
 func NewContext() Context { return NewContextWith(bfv.PN14QP438) }
 
-// NewContextWith takes an explicit parameter set; all pinned sets use t=65537.
+// NewContextWith creates a context with the given BFV parameters.
 func NewContextWith(lit bfv.ParametersLiteral) Context {
 	params, err := bfv.NewParametersFromLiteral(lit)
 	if err != nil {
@@ -99,8 +99,7 @@ func (c Cipher) Bytes() int {
 	return len(b)
 }
 
-// EvalKeyBytes is the serialized size of the server's evaluation keys, reported
-// separately from online compute.
+// EvalKeyBytes returns the serialized size of the server's evaluation keys.
 func (k Keys) EvalKeyBytes() int {
 	total := 0
 	if k.ek.Rlk != nil {
@@ -154,7 +153,7 @@ func (k Keys) Decrypt(c Cipher) matrix.Mat {
 			m.Set(i, j, out[c.Layout.slot(i, j)])
 		}
 	}
-	// padding check: logical region beyond used rows/cols must stay zero
+	// Check that padding columns within the logical rows remain zero.
 	for i := 0; i < c.Layout.LogicalRows; i++ {
 		for j := c.Layout.LogicalCols; j < c.Layout.Dim; j++ {
 			if out[c.Layout.slot(i, j)] != 0 {
@@ -190,15 +189,15 @@ func PublicMatmulRotations(inner, outCols int) []int {
 	return out
 }
 
-// maskTerm is one program term: rotate by Delta, then multiply by a mask. Masks
-// are encoded once during preparation, outside server timing.
+// maskTerm represents a rotation followed by plaintext multiplication.
+// Masks are encoded during preparation, outside server timing.
 type maskTerm struct {
 	Delta int
 	Mask  *bfv.PlaintextMul
 }
 
-// PreparedMatmul is the public program for multiplication by B: encoded masks and
-// the output layout, with no secret or input-dependent state.
+// / PreparedMatmul stores the encoded masks, rotation offsets, and output layout
+// for multiplication by a public matrix B.
 type PreparedMatmul struct {
 	terms     []maskTerm
 	outLayout Layout
@@ -247,8 +246,8 @@ func (k Keys) PrepareMatmul(inLayout Layout, b matrix.Mat, outCols int) Prepared
 	return p
 }
 
-// ServerMatmul evaluates a prepared program with server-visible objects only. It
-// adds to k.Count without resetting, so counts accumulate under tiling.
+// ServerMatmul evaluates a prepared matrix multiplication using server-visible data.
+// Operation counts accumulate across tiles.
 func (k Keys) ServerMatmul(a Cipher, p PreparedMatmul) Cipher {
 	var acc *bfv.Ciphertext
 	for _, t := range p.terms {
@@ -336,5 +335,5 @@ func (k Keys) Sub(a, b Cipher) Cipher {
 	return Cipher{a.Layout, out}
 }
 
-// WithLayout re-labels a ciphertext's logical layout without touching data.
+// WithLayout changes the logical layout without modifying the ciphertext.
 func (c Cipher) WithLayout(l Layout) Cipher { return Cipher{l, c.ct} }

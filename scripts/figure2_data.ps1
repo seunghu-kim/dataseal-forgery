@@ -1,6 +1,6 @@
-# Extracts client-side verification and direct computation times (ms)
-# from the main1 and main2 summaries using controlled packing.
-# Preparation + verification is the sum of their respective medians.
+# Extracts authentication preparation, verification, and direct computation
+# times (ms) from controlled-packing results in main1 and main2.
+# Combined preparation and verification time is the sum of their medians.
 param(
     [Parameter(Mandatory = $true)][string]$Main1,
     [Parameter(Mandatory = $true)][string]$Main2,

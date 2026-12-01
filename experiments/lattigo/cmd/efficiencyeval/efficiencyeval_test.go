@@ -70,8 +70,6 @@ func TestSummarizeAggregates(t *testing.T) {
 	}
 }
 
-// Invalid timing (nonpositive, overlapping, misordered, missing or incomplete
-// stages) is reported as gate problems.
 func TestSummarizeRejectsInvalidTiming(t *testing.T) {
 	freq := int64(10000000)
 	mut := map[string]func([]stageObs) []stageObs{
@@ -99,13 +97,13 @@ func TestTicksToNs(t *testing.T) {
 	}
 }
 
-// On the real clock, stages are positive, monotonic and satisfy the sum identity.
+// Checks stage timing and the sum identity using the actual QPC clock.
 func TestRealQPCStages(t *testing.T) {
 	freq, err := clockFrequency()
 	if err != nil {
 		t.Skip(err)
 	}
-	tm := newStageTimer(qpcTicks, false)
+	tm := newStageTimer(qpcTicks)
 	work := func() {
 		x := 0
 		for i := 0; i < 2000000; i++ {
@@ -137,7 +135,6 @@ func TestGOMAXPROCSGate(t *testing.T) {
 	}
 }
 
-// Existing output directories and files are never overwritten.
 func TestOverwriteRefused(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 	if err := createOutDir(dir); err != nil {
@@ -168,7 +165,6 @@ func TestCellsVeritasNativeOnly(t *testing.T) {
 	}
 }
 
-// Parameters and source hashes carry every required provenance item.
 func TestProvenanceRecords(t *testing.T) {
 	root := repoRoot(t)
 	schemaPath, validator := validatorPaths(root)

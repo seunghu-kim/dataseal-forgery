@@ -2,8 +2,8 @@ package bfvpack
 
 import "fmt"
 
-// Param is a BFV parameter set for the capacity planner. RowSlots is N/2: column
-// rotation is cyclic within each half, and layouts stay in the first half.
+// Param describes a BFV parameter set for the capacity planner.
+// RowSlots is N/2, since column rotations operate within each half.
 type Param struct {
 	Name     string
 	LogN     int
@@ -20,8 +20,7 @@ func ParamByName(name string) (Param, bool) {
 	return Param{}, false
 }
 
-// Params is the registry of pinned parameter sets (all t=65537). PN16 is
-// intentionally absent.
+// Params lists the BFV parameter sets considered by the capacity planner.
 var Params = []Param{
 	{"PN13QP218", 13, 8192, 4096},
 	{"PN14QP438", 14, 16384, 8192},
@@ -34,8 +33,8 @@ const (
 	StrategyBlocked  = "blocked"
 )
 
-// MatmulPlan is the packing decision for one matmul configuration, derived from
-// dimensions only.
+// MatmulPlan describes the packing strategy and tile counts for a matrix
+// multiplication configuration.
 type MatmulPlan struct {
 	Scheme       string `json:"scheme"`
 	N            int    `json:"n"`
@@ -45,11 +44,11 @@ type MatmulPlan struct {
 
 	LogicalRows int `json:"logical_rows"` // n + checksum rows
 
-	BaseParam string `json:"base_param"` // the single comparison group
+	BaseParam string `json:"base_param"` // fixed parameter set for evaluation
 
 	SingleCtDim    int    `json:"single_ct_dim"`
 	SingleCtSlots  int    `json:"single_ct_slots"`
-	SingleCtParam  string `json:"single_ct_param"`   // smallest param holding one ciphertext, "" if none in registry
+	SingleCtParam  string `json:"single_ct_param"`   // smallest parameter set that fits the layout, or "" if none
 	SingleCtBaseOK bool   `json:"single_ct_base_ok"` // fits one ciphertext at BaseParam
 
 	TileSize       int  `json:"tile_size"`
@@ -84,8 +83,8 @@ func maxInt(xs ...int) int {
 	return m
 }
 
-// PlanMatmul prefers a single ciphertext at baseParam, then tiling at baseParam,
-// else reports blocked.
+// PlanMatmul selects single-ciphertext packing or tiling at baseParam.
+// If neither is feasible, it reports a blocked configuration.
 func PlanMatmul(scheme string, n, d, ell, checksumRows, tileSize int, baseParam string) MatmulPlan {
 	bp, ok := ParamByName(baseParam)
 	if !ok {

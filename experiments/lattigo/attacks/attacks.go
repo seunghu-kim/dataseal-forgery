@@ -10,8 +10,8 @@ import (
 // KernelChoice selects the two input columns and the output column of the kernel attack.
 type KernelChoice struct{ ColA, ColB, Target int }
 
-// SelectiveScaling is the selective multiplication attack with R = cI: rows 0..n
-// are multiplied by c and the golden row n+1 is left unchanged.
+// SelectiveScaling implements the selective multiplication attack with R = cI.
+// Rows 0 through n are scaled by c, leaving the golden row unchanged.
 func SelectiveScaling(k bfvpack.Keys, f field.Field, evaluated bfvpack.Cipher, n int, factor uint64) bfvpack.Cipher {
 	l := evaluated.Layout
 	mask := make([]uint64, lenSlots(k))
@@ -38,8 +38,7 @@ func encryptedKernelColumn(k bfvpack.Keys, encodedInput bfvpack.Cipher, n int, c
 	return k.Sub(p, q)
 }
 
-// KernelAdjustedOutput is the kernel attack: it adds h (k^T h = 0) to the output
-// and leaves the checksum rows unchanged.
+// KernelAdjustedOutput adds h with k^T h = 0 to the output without changing the checksum rows.
 func KernelAdjustedOutput(k bfvpack.Keys, encodedInput, evaluated bfvpack.Cipher, n int, choice KernelChoice) bfvpack.Cipher {
 	h := encryptedKernelColumn(k, encodedInput, n, choice)
 	return k.Add(evaluated, h.WithLayout(evaluated.Layout))
@@ -70,7 +69,7 @@ func broadcastChecksum(k bfvpack.Keys, src bfvpack.Cipher, n, checksumCol, targe
 	return out
 }
 
-// SquarePermute is the permutation attack: it swaps two data rows within one column.
+// SquarePermute swaps two entries within the same column.
 func SquarePermute(k bfvpack.Keys, evaluated bfvpack.Cipher, n, r1, r2, col int) bfvpack.Cipher {
 	l := evaluated.Layout
 	keep := ones(lenSlots(k))
@@ -89,8 +88,7 @@ func SquarePermute(k bfvpack.Keys, evaluated bfvpack.Cipher, n, r1, r2, col int)
 	return k.Add(k.Add(rest, moved1), moved2)
 }
 
-// SquareRescale is the compensating rescaling attack: two entries of one column
-// are multiplied by gamma and gamma^-1.
+// SquareRescale scales two entries in the same column by gamma and gamma^-1, respectively.
 func SquareRescale(k bfvpack.Keys, f field.Field, evaluated bfvpack.Cipher, col, r1, r2 int, gamma uint64) bfvpack.Cipher {
 	l := evaluated.Layout
 	mask := ones(lenSlots(k))

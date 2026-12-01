@@ -6,13 +6,12 @@ import (
 	"dsfgo/matrix"
 )
 
-// Tiled matmul: the operand is split into blocks, one row-major ciphertext each,
-// and C[I][J] = sum_K A[I][K]*B[K][J] reuses the single-ciphertext kernel.
-// Layout policies: uniform blocks, or capacity_aware, where the last block row
-// absorbs the DataSeal checksum rows instead of adding a block row.
+// Tiled matrix multiplication reuses the single-ciphertext kernel:
+// C[I][J] = sum_K A[I][K]*B[K][J].
+// Capacity-aware tiling folds checksum rows into the last block row.
 
 type TiledCipher struct {
-	Rows, Cols int // logical matrix dimensions
+	Rows, Cols int
 	Dim        int // common square stride of every tile
 	ColTile    int // logical column block width
 	IBlocks    int
@@ -22,7 +21,7 @@ type TiledCipher struct {
 	colOff     []int // len KBlocks+1 cumulative column boundaries
 }
 
-// TiledLayout is public geometry, independent of ciphertexts and private input.
+// TiledLayout describes the public layout independently of ciphertexts.
 type TiledLayout struct {
 	Rows, Cols, Dim, ColTile int
 	RowOffsets, ColOffsets   []int
@@ -69,8 +68,8 @@ func (k Keys) EncryptTiledLayout(m matrix.Mat, l TiledLayout) TiledCipher {
 	return k.encryptGrid(m, append([]int(nil), l.RowOffsets...), append([]int(nil), l.ColOffsets...), l.Dim, l.ColTile)
 }
 
-// PreparedTiledMatmul holds encoded public masks only; it is prepared from
-// Context, without keys or A.
+// PreparedTiledMatmul stores public masks and layout information.
+// Preparation requires neither keys nor the private matrix A.
 type PreparedTiledMatmul struct {
 	input         TiledLayout
 	outputOffsets []int
@@ -100,8 +99,7 @@ func (c Context) PrepareTiledMatmul(l TiledLayout, b matrix.Mat, outCols int) Pr
 	return p
 }
 
-// ServerTiledMatmul does prepared evaluation and tile accumulation only; no mask
-// encoding happens here.
+// ServerTiledMatmul evaluates and accumulates tile products without mask encoding.
 func (k Keys) ServerTiledMatmul(a TiledCipher, p PreparedTiledMatmul) TiledCipher {
 	l := p.input
 	equal := func(x, y []int) bool {

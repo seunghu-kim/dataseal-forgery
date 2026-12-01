@@ -15,7 +15,6 @@ func sketchArgs(extra ...string) []string {
 	return append([]string{"--repo", ".", "--out", "x", "--metadata", "m.json", "--run-id", "t", "--pe-t", "18014398507614209"}, extra...)
 }
 
-// --sketch-rows: default 0 (RowsFor path); override only for matmul private_sketch.
 func TestSketchRowsFlag(t *testing.T) {
 	c, err := parseConfig(sketchArgs())
 	if err != nil || c.sketchRows != 0 || sketchRowsUsed(c.sketchRows) != 10 {
@@ -67,7 +66,6 @@ func TestSketchBoundFields(t *testing.T) {
 	}
 }
 
-// r=1: the honest product is accepted; a tampered BFV output is rejected.
 func TestSketchR1AcceptsHonestRejectsTamper(t *testing.T) {
 	n := 8
 	f := field.New(65537)
@@ -90,7 +88,7 @@ func TestSketchR1AcceptsHonestRejectsTamper(t *testing.T) {
 	if !honest.Equal(want) || !sketch.Verify(f, cs, target, honest) {
 		t.Fatalf("r=1 honest output not correct/accepted")
 	}
-	// Server-side tamper: add Enc(delta) with the public key (single entry, delta != 0).
+	// Server-side tampering using only the public key.
 	delta := matrix.New(n, n)
 	delta.Set(3, 5, 1234)
 	tampered := keys.Decrypt(keys.Add(out, keys.Encrypt(delta, layout)))
@@ -120,8 +118,7 @@ func TestSketchR1AcceptsHonestRejectsTamper(t *testing.T) {
 	t.Logf("r=1: honest accepted, BFV tamper rejected, single-entry tampers rejected %d/%d", rejected, total)
 }
 
-// r=1 and the default r=10 are both correct and accepted, and server operation
-// counts do not depend on r.
+// Server operation counts are independent of the number of authentication rows.
 func TestMatmulSketchRowsInProcess(t *testing.T) {
 	freq, err := clockFrequency()
 	if err != nil {

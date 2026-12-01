@@ -18,7 +18,6 @@
 # Exception: the collaborator-facing top-level README is tracked.
 !/README.md
 !/experiments/lattigo/attackrun/README.md
-!/tools/validator/SCHEMA.md
 
 # Keys, serialized ciphertexts, raw outputs
 *.key

@@ -14,7 +14,7 @@
       ]
     },
     "actual_output": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "addition_count": {
       "anyOf": [
@@ -101,10 +101,10 @@
       ]
     },
     "error_message": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "evaluation_key_profile": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "evaluation_time_ns": {
       "anyOf": [
@@ -129,20 +129,20 @@
       ]
     },
     "expected_output": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "experiment_category": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "experiment_id": {
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
       "type": "string"
     },
     "implementation": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "input_dimensions": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "is_warmup": {
       "type": "boolean"
@@ -159,22 +159,22 @@
       ]
     },
     "machine_id": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "mathematical_precondition": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "metadata_id": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "operation_count_source": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "output_difference": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "parameter_profile": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "plaintext_multiplication_count": {
       "anyOf": [
@@ -250,13 +250,13 @@
       "const": "dataseal.trial.v1"
     },
     "seed": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "time_unit": {
       "const": "ns"
     },
     "timing_boundary": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "total_time_ns": {
       "anyOf": [
@@ -285,13 +285,13 @@
       ]
     },
     "verifier": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "workload": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "workload_definition": {
-      "description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."
+      "description": "Use not_measured for unavailable observations; see the offline cross-field validator."
     },
     "wrong_output": {
       "anyOf": [

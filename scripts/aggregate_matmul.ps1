@@ -1,7 +1,7 @@
-# Aggregates main1 or main2 results into summary_long.csv and summary_wide.csv.
-# Includes only completed, gate-passed non-warmup trials, without outlier removal.
-# Quantiles use linear interpolation at h=(N-1)p; IQR = Q3 - Q1.
-# Each cell is aggregated independently.
+# Aggregates matrix multiplication results independently for each experimental cell.
+# Excludes warmup trials without outlier removal.
+# All non-warmup trials must be completed and pass the timing gate.
+# Quantiles use linear interpolation at h = (N-1)p; IQR = Q3 - Q1.
 param(
     [Parameter(Mandatory = $true)][string]$Campaign,
     [string]$OutDir = $Campaign,

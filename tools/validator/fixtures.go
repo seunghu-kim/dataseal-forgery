@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 )
 
 // Deliberately invented values: never run any workload or import HE packages.
@@ -110,33 +108,4 @@ func fixtureRows() []Record {
 		}
 	}
 	return rows
-}
-func writeExamples(out string) error {
-	if e := os.Mkdir(out, 0755); e != nil {
-		return e
-	}
-	rows := fixtureRows()
-	if e := WriteJSON(filepath.Join(out, "synthetic-trials.json"), rows); e != nil {
-		return e
-	}
-	if e := WriteCSV(filepath.Join(out, "synthetic-trials.csv"), rows); e != nil {
-		return e
-	}
-	duplicate := []Record{clone(rows[0]), clone(rows[0])}
-	badMissing := clone(rows[0])
-	delete(badMissing, "accepted")
-	badSuccess := clone(rows[0])
-	badSuccess["attack_success"] = false
-	badUnits := clone(rows[0])
-	badUnits["time_unit"] = "ms"
-	badError := clone(rows[0])
-	badError["execution_status"] = "runtime_error"
-	badError["error_message"] = "SYNTHETIC runtime exception"
-	badError["attack_success"] = false
-	for name, records := range map[string][]Record{"invalid-duplicate.json": duplicate, "invalid-missing-field.json": {badMissing}, "invalid-success.json": {badSuccess}, "invalid-units.json": {badUnits}, "invalid-error-classification.json": {badError}} {
-		if e := WriteJSON(filepath.Join(out, name), records); e != nil {
-			return e
-		}
-	}
-	return exclusive(filepath.Join(out, "SYNTHETIC-ONLY.txt"), []byte("ALL RECORDS ARE INVENTED FIXTURES. No cryptographic operation or benchmark was executed. Never use these records as experimental evidence.\n"))
 }

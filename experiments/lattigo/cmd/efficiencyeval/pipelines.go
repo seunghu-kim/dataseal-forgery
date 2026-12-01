@@ -46,7 +46,6 @@ func rows(m matrix.Mat) [][]uint64 {
 	return out
 }
 
-// outputs checks the result against the reference; attack_success = wrong && accepted.
 func outputs(r bRecord, want, got matrix.Mat) {
 	r["expected_output"], r["actual_output"] = rows(want), rows(got)
 	wrong := want.Rows() != got.Rows() || want.Cols() != got.Cols()
@@ -73,7 +72,6 @@ func outputs(r bRecord, want, got matrix.Mat) {
 	}
 }
 
-// bfvGeo is the packing geometry (stride, tiling, rotations) of a BFV-based method.
 type bfvGeo struct {
 	extra, dim int
 	tiled      bool
@@ -106,8 +104,8 @@ func bfvGeometry(method, packing string, n int) bfvGeo {
 	return g
 }
 
-// runBFV runs one trial of a BFV-based method. sketchRows 0 uses
-// sketch.RowsFor(65537,128,2^32); a positive value overrides it (cost comparison).
+// sketchRows=0 uses the default authentication row count.
+// A positive value overrides it for cost comparison.
 func runBFV(r bRecord, tm *stageTimer, freq int64, method, packing string, n int, seed uint64, sketchRows int) {
 	f := field.New(65537)
 	a, b := rnd(f, n, n, seed), rnd(f, n, n, seed+1)
@@ -226,12 +224,11 @@ func runBFV(r bRecord, tm *stageTimer, freq int64, method, packing string, n int
 		for key, v := range sketchBoundFields(sketchRows) {
 			r[key] = v
 		}
-		r["sketch_K_rows"] = sk.K.Rows() // actual key shape, after t_end
+		r["sketch_K_rows"] = sk.K.Rows()
 	}
 	outputs(r, want, got.TopRows(n))
 }
 
-// runVeritas runs one trial for REP or PE with public masks.
 func runVeritas(r bRecord, tm *stageTimer, freq int64, method string, n int, seed, peT uint64) {
 	f := field.New(65537)
 	a, b := rnd(f, n, n, seed), rnd(f, n, n, seed+1)

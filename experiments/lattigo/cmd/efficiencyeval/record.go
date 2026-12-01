@@ -40,10 +40,10 @@ type config struct {
 	trials, warmups                                 int
 	seed                                            uint64
 	peT                                             uint64
-	stopOnError, memstats                           bool
+	stopOnError                                     bool
 	workload                                        string // matmul | element-add | element-square | reuse | compose
 	programs                                        int    // reuse only: 1, 2, 4 or 8
-	sketchRows                                      int    // matmul private_sketch only: 0 = sketch.RowsFor(65537,128,2^32) (default path)
+	sketchRows                                      int    // private_sketch matmul only; 0 uses the default r=10
 }
 
 // Private-sketch analytical parameters (default: r = RowsFor(p, lambda, Q_auth) = 10).
@@ -53,7 +53,6 @@ const (
 	sketchQAuth  = uint64(1 << 32)
 )
 
-// sketchRowsUsed is the r actually used: the override when > 0, else RowsFor.
 func sketchRowsUsed(override int) int {
 	if override > 0 {
 		return override
@@ -61,8 +60,7 @@ func sketchRowsUsed(override int) int {
 	return sketch.RowsFor(sketchP, sketchLambda, sketchQAuth)
 }
 
-// sketchBoundFields records r, its source and the forgery bounds; computed
-// outside the timing boundary.
+// Forgery bounds are computed outside the timing boundary.
 func sketchBoundFields(override int) bRecord {
 	r := sketchRowsUsed(override)
 	target := sketch.RowsFor(sketchP, sketchLambda, sketchQAuth)
@@ -84,8 +82,6 @@ func sketchBoundFields(override int) bRecord {
 	}
 }
 
-// trialSecurity is the per-trial security block; only matmul private_sketch gets
-// r-dependent fields.
 func trialSecurity(c config, method string) bRecord {
 	sec := methodSecurity(method, c.peT)
 	if method == "private_sketch" && c.workload == "matmul" {
@@ -94,7 +90,6 @@ func trialSecurity(c config, method string) bRecord {
 	return sec
 }
 
-// sketchSecurity adds the bound fields for the r used.
 func sketchSecurity(sec bRecord, override int) bRecord {
 	for k, v := range sketchBoundFields(override) {
 		sec[k] = v
@@ -122,9 +117,8 @@ func profileFor(method string, peT uint64) (string, bfv.ParametersLiteral) {
 	return "PN14QP438", lit
 }
 
-// checkPEModulus requires what the official VERITAS examples satisfy: t prime,
-// t = 1 mod 2N, and t below every Q/P prime (so EncodeUintMul is valid). It also
-// records whether t is maximal.
+// checkPEModulus requires a prime t with t = 1 mod 2N and t below every
+// Q/P prime for EncodeUintMul. It also checks whether t is maximal.
 func checkPEModulus(t uint64) (bRecord, error) {
 	lit := bfv.PN14QP438
 	lit.T = t
@@ -160,7 +154,6 @@ func checkPEModulus(t uint64) (bRecord, error) {
 
 func log2Bound(t uint64) float64 { return 1 - math.Log2(float64(t)) } // log2(2/t)
 
-// methodSecurity documents authentication parameters and forgery bounds.
 func methodSecurity(method string, peT uint64) bRecord {
 	switch method {
 	case "bfv_only":
@@ -218,7 +211,6 @@ func gitOut(dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(b)), e
 }
 
-// checkMetadata validates the offline environment snapshot for this run.
 func checkMetadata(c config, profiles []string) (bRecord, error) {
 	var m bRecord
 	if e := readJSON(c.meta, &m); e != nil {
@@ -262,7 +254,6 @@ func checkMetadata(c config, profiles []string) (bRecord, error) {
 	return m, nil
 }
 
-// checkVeritasPin requires the official checkout at the pinned commit and clean.
 func checkVeritasPin(repo string) (bRecord, error) {
 	dir := filepath.Join(repo, "external", "veritas")
 	head, e := gitOut(dir, "rev-parse", "HEAD")
@@ -288,7 +279,6 @@ func sha256File(path string) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
 }
 
-// sourceHashes covers every source file that can affect the measured code paths.
 func sourceHashes(c config) (bRecord, error) {
 	out := bRecord{}
 	dirs := []string{"experiments/lattigo/cmd/efficiencyeval", "experiments/lattigo/veritas", "experiments/lattigo/bfvpack", "experiments/lattigo/dataseal", "experiments/lattigo/sketch", "experiments/lattigo/field", "experiments/lattigo/matrix", "external/veritas/vche", "external/veritas/vche_1", "external/veritas/vche_2"}
@@ -326,7 +316,6 @@ func sourceHashes(c config) (bRecord, error) {
 	return out, nil
 }
 
-// parametersRecord documents profiles and per-method authentication settings.
 func parametersRecord(c config) (bRecord, error) {
 	profiles := []bRecord{}
 	seen := map[string]bool{}
@@ -383,7 +372,6 @@ func parametersRecord(c config) (bRecord, error) {
 	return bRecord{"boundary_version": boundaryVersion, "profiles": profiles, "methods": methods, "sketch_rows": sketchRowsUsed(c.sketchRows), "sketch_rows_source": sketchBoundFields(c.sketchRows)["sketch_rows_source"], "assumptions": []string{oracleAssumption}}, nil
 }
 
-// heSecurity documents the basis of the 128-bit classical claim for PN14QP438.
 var heSecurity = bRecord{
 	"target": "128-bit classical",
 	"basis": []string{
@@ -396,10 +384,8 @@ var heSecurity = bRecord{
 	"verified_bits": bMissing,
 }
 
-// peModulusNote is the parameters.json wording for the PE modulus.
 const peModulusNote = "PE T: same approach as the VERITAS application examples (BFV preset kept, only T enlarged). Largest PN14 prime (54-bit) satisfying the condition of the official examples, t < every Q prime. Not a value from the official examples. Forgery probability ≈2^-53 (estimate)."
 
-// validatorPaths returns the default schema and executable under tools/validator.
 func validatorPaths(root string) (schema, exe string) {
 	dir := filepath.Join(root, "tools", "validator")
 	exe = filepath.Join(dir, "validator")

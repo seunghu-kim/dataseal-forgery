@@ -1,5 +1,5 @@
-# Merges the main1 and main2 matrix multiplication summaries into a single table.
-# Reports median [IQR] by method, packing, and matrix size, with consistency checks.
+# Combines main1 and main2 matrix multiplication results.
+# Reports median [IQR] and computes consistency metrics.
 param(
     [Parameter(Mandatory = $true)][string]$Phase1,
     [Parameter(Mandatory = $true)][string]$Phase2,
@@ -39,12 +39,12 @@ $combined = foreach ($r in $rows) {
 $combined | Export-Csv -NoTypeInformation -Encoding utf8 $outCombined
 
 $cons = @()
-# 1) REP: server median / number of b x b block products, (n/b)^3 with b=8
+# REP server time per block product, with (n/b)^3 products and b = 8.
 foreach ($r in $rows | Where-Object method -eq 'veritas_rep') {
     $blocks = [math]::Pow([int]$r.n / 8, 3)
     $cons += [pscustomobject][ordered]@{ check = 'rep_server_per_block_ms'; n = [int]$r.n; group = 'veritas_rep/native'; value = [math]::Round((D $r.server_median_ms) / $blocks, 2); detail = "server_median_ms=$($r.server_median_ms) blocks=(n/8)^3=$blocks" }
 }
-# 2) BFV family (4 methods x 2 packings): spread of medians, (max-min)/min
+# Relative spread of BFV-family medians: 100 * (max - min) / min.
 $bfv = 'bfv_only', 'dataseal_original', 'dataseal_strengthened', 'private_sketch'
 foreach ($n in $rows | Where-Object { $bfv -contains $_.method } | ForEach-Object { [int]$_.n } | Sort-Object -Unique) {
     foreach ($pk in 'all', 'controlled', 'native') {
@@ -57,7 +57,7 @@ foreach ($n in $rows | Where-Object { $bfv -contains $_.method } | ForEach-Objec
         }
     }
 }
-# 3) client_online / direct (ratio of medians) per method x packing x n
+# Ratio of client-online and direct computation medians.
 foreach ($r in $rows) {
     $cons += [pscustomobject][ordered]@{ check = 'online_over_direct'; n = [int]$r.n; group = "$($r.method)/$($r.packing)"; value = [math]::Round((D $r.client_online_median_ms) * 1000 / (D $r.direct_median_us), 2); detail = "client_online_median_ms=$($r.client_online_median_ms) direct_median_us=$($r.direct_median_us)" }
 }

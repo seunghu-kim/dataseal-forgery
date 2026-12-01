@@ -30,8 +30,7 @@ func elementSession(t *testing.T, name string, relin bool) Scheme {
 	return p
 }
 
-// Elementwise add and square are exact and accepted; only squaring gets a
-// relinearisation key.
+// Only squaring requires a relinearization key.
 func TestElementAddSquareCorrect(t *testing.T) {
 	for _, name := range []string{"rep", "pe"} {
 		for _, op := range []string{"add", "square"} {
@@ -63,7 +62,7 @@ func TestElementAddSquareCorrect(t *testing.T) {
 	}
 }
 
-// Tamper: adding an encrypted delta to the server output is rejected.
+// Tamper with the server output by adding an encrypted delta.
 func TestElementTamperRejected(t *testing.T) {
 	for _, name := range []string{"rep", "pe"} {
 		s := elementSession(t, name, true)
@@ -95,8 +94,7 @@ func TestElementTamperRejected(t *testing.T) {
 	}
 }
 
-// Tag independence: with one encrypted input and two public programs, swapped
-// outputs are rejected.
+// Reuse one encrypted input across two distinct public programs.
 func TestReuseProgramOutputSwapRejected(t *testing.T) {
 	cases := []struct {
 		name  string

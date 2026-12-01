@@ -2,10 +2,9 @@ package main
 
 import (
 	"fmt"
-	"runtime"
 )
 
-// Every trial records all nine stages, measured or not_applicable.
+// Expected stage order for all trials.
 var stageNames = []string{
 	"context_setup",              // S1
 	"session_key_generation",     // S2
@@ -33,19 +32,17 @@ type subObs struct {
 	Calls int
 }
 
-// stageTimer records raw ticks per stage; sub-stage hooks accumulate across tiles.
+// Sub-stage timings accumulate across tiles.
 type stageTimer struct {
 	now      func() int64
 	stages   []stageObs
 	sub      map[string]*subObs
 	subOrder []string
 	current  string
-	memstats bool
-	mem      []bRecord
 }
 
-func newStageTimer(now func() int64, memstats bool) *stageTimer {
-	return &stageTimer{now: now, sub: map[string]*subObs{}, memstats: memstats}
+func newStageTimer(now func() int64) *stageTimer {
+	return &stageTimer{now: now, sub: map[string]*subObs{}}
 }
 
 func (t *stageTimer) stage(name string, fn func()) {
@@ -59,12 +56,6 @@ func (t *stageTimer) stage(name string, fn func()) {
 			st = "incomplete"
 		}
 		t.stages = append(t.stages, stageObs{Name: name, Status: st, Begin: b, End: e})
-		if t.memstats {
-			// Diagnostic only: stop-the-world read inside the timeline (counted in gaps).
-			var ms runtime.MemStats
-			runtime.ReadMemStats(&ms)
-			t.mem = append(t.mem, bRecord{"after_stage": name, "heap_alloc": ms.HeapAlloc, "heap_inuse": ms.HeapInuse, "heap_sys": ms.HeapSys, "sys": ms.Sys, "num_gc": ms.NumGC})
-		}
 	}()
 	fn()
 	done = true
@@ -95,8 +86,6 @@ func ticksToNs(d, freq int64) int64 {
 	return d/freq*1000000000 + (d%freq)*1000000000/freq
 }
 
-// summarize computes the timing aggregates and the gate problems (none when
-// timing is valid).
 func summarize(stages []stageObs, freq int64) (bRecord, []string) {
 	var problems []string
 	if len(stages) != len(stageNames) {

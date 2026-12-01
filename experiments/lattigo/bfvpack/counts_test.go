@@ -4,8 +4,8 @@ import (
 	"testing"
 )
 
-// Counts are per evaluation: one evaluation after a reset gives fixed counts, and
-// repeats without reset scale linearly.
+// Operation counts are consistent after a reset and accumulate linearly
+// across repeated evaluations.
 func TestServerOpCountPerInvocation(t *testing.T) {
 	ctx := NewContext()
 	f := ctx.Field()
@@ -35,7 +35,6 @@ func TestServerOpCountPerInvocation(t *testing.T) {
 	if three.Rotate != 3*one.Rotate || three.MulPt != 3*one.MulPt || three.Add != 3*one.Add {
 		t.Fatalf("aggregation not linear: 1x=%+v 3x=%+v", one, three)
 	}
-	// 16x16 single-ct: one rotation per nonzero off-diagonal delta.
 	if one.Rotate == 0 || one.MulPt == 0 {
 		t.Fatalf("unexpected zero per-eval counts: %+v", one)
 	}

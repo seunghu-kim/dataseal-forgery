@@ -2,7 +2,7 @@ package bfvpack
 
 import "testing"
 
-// These instrumentation tests use no encryption, keys or attack calls.
+// These tests check operation accounting without performing homomorphic evaluation.
 func TestOperationMeterCompletedAndAttempted(t *testing.T) {
 	m := &OperationMeter{}
 	for _, op := range []string{"rotate", "mul_ct", "mul_pt", "add", "sub", "relin"} {

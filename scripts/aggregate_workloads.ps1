@@ -1,7 +1,9 @@
 # Aggregates elementwise, input-reuse, and composition results.
-# Includes only completed, gate-passed non-warmup trials, without outlier removal.
-# Quantiles use linear interpolation at h=(N-1)p; IQR = Q3 - Q1.
-# Per-program E2E is calculated before aggregation.
+# Excludes warmup trials without outlier removal.
+# All non-warmup trials in supported configurations must be completed
+# and pass the timing gate.
+# Quantiles use linear interpolation at h = (N-1)p; IQR = Q3 - Q1.
+# Per-program E2E and server times are calculated before aggregation.
 param(
     [Parameter(Mandatory = $true)][string]$Campaign,
     [string]$OutDir = $Campaign

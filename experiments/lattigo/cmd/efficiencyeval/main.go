@@ -1,6 +1,5 @@
-// Command efficiencyeval measures matrix multiplication and the elementwise,
-// input-reuse and composition workloads under one timing boundary (stages
-// S1..S9, GOMAXPROCS=1).
+// Command efficiencyeval benchmarks matrix multiplication, elementwise operations,
+// input reuse, and composition under a common timing boundary with GOMAXPROCS=1.
 package main
 
 import (
@@ -53,7 +52,6 @@ func parseConfig(args []string) (config, error) {
 	fs.Uint64Var(&c.seed, "seed", 1, "fixture seed: A=seed, B=seed+1")
 	fs.Uint64Var(&c.peT, "pe-t", 0, "PE plaintext modulus for veritas_pe (required when selected)")
 	fs.BoolVar(&c.stopOnError, "stop-on-error", false, "stop after the first failing trial (record preserved)")
-	fs.BoolVar(&c.memstats, "pilot-memstats", false, "pilot only: ReadMemStats at every stage boundary (inside the timeline)")
 	fs.StringVar(&c.workload, "workload", "matmul", "matmul | element-add | element-square | reuse | compose")
 	fs.IntVar(&c.programs, "programs", 1, "reuse only: number of public programs per encrypted input (1,2,4,8)")
 	fs.IntVar(&c.sketchRows, "sketch-rows", 0, "matmul private_sketch only: sketch rows r (0 = RowsFor(65537,128,2^32)=10; r below that is cost comparison only)")
@@ -136,7 +134,7 @@ func parseConfig(args []string) (config, error) {
 	return c, nil
 }
 
-// cells lists (method, packing) pairs: BFV methods x packings; VERITAS native only.
+// cells lists valid method and packing pairs for the selected workload.
 func cells(c config) [][2]string {
 	out := [][2]string{}
 	native := false
@@ -190,14 +188,13 @@ func baseRecord(required []string, c config, meta bRecord, method, packing strin
 	}) {
 		r[k] = v
 	}
-	// The schema's older timing fields have different meanings; never filled here.
+	// Initialize legacy timing fields and derived metrics as missing.
 	for _, k := range []string{"total_time_ns", "client_time_ns", "evaluation_time_ns", "key_generation_time_ns", "encryption_time_ns", "decryption_time_ns", "verification_time_ns", "preparation_time_ns", "program_preparation_time_ns", "packing_time_ns", "direct_computation_time_ns", "direct_computation_ns", "setup_ns", "prep_ns", "client_online_ns", "server_ns"} {
 		r[k] = bMissing
 	}
 	return r
 }
 
-// workloadTag leaves matmul trial IDs unprefixed and prefixes the other workloads.
 func workloadTag(c config) string {
 	switch c.workload {
 	case "matmul", "":
@@ -208,7 +205,6 @@ func workloadTag(c config) string {
 	return c.workload + "-"
 }
 
-// createOutDir creates a NEW output directory and refuses an existing one.
 func createOutDir(out string) error {
 	if e := os.MkdirAll(filepath.Dir(out), 0755); e != nil {
 		return e
@@ -228,7 +224,7 @@ type trialGate struct {
 }
 
 func runTrial(r bRecord, c config, freq int64, method, packing string, n int) (gate trialGate) {
-	tm := newStageTimer(qpcTicks, c.memstats)
+	tm := newStageTimer(qpcTicks)
 	var before runtime.MemStats
 	runtime.ReadMemStats(&before)
 	func() {
@@ -263,9 +259,6 @@ func runTrial(r bRecord, c config, freq int64, method, packing string, n int) (g
 	mem := bRecord{"heap_alloc_after": after.HeapAlloc, "heap_sys_after": after.HeapSys, "sys_after": after.Sys, "total_alloc_delta": after.TotalAlloc - before.TotalAlloc, "num_gc_delta": after.NumGC - before.NumGC, "gc_pause_total_ns_delta": after.PauseTotalNs - before.PauseTotalNs, "process_peak_working_set_bytes": peak, "process_working_set_bytes": cur, "scope": "read after t_end, outside the timeline; process peak is cumulative over the process"}
 	if merr != nil {
 		mem["process_memory_error"] = merr.Error()
-	}
-	if c.memstats {
-		mem["per_stage_pilot"] = tm.mem
 	}
 	r["memory"] = mem
 	r["fair_substages"] = tm.subRecord(freq)
@@ -369,7 +362,7 @@ func run(args []string) error {
 			env[k] = "unset"
 		}
 	}
-	runRec := bRecord{"argv": args, "boundary_version": boundaryVersion, "runtime_gomaxprocs": runtime.GOMAXPROCS(0), "runtime_numcpu": runtime.NumCPU(), "runtime_version": runtime.Version(), "go_environment": env, "build_info": build, "clock": bRecord{"source": clockSource, "frequency_hz": freq, "conversion": "integer quotient/remainder of raw ticks"}, "source_sha256": hashes, "repository_head": head, "repository_status_porcelain": status, "external_veritas": pin, "trials": c.trials, "warmups": c.warmups, "sizes": c.sizes, "methods": c.methods, "packings": c.packings, "cells": cells(c), "seed": c.seed, "pe_t": c.peT, "workload": c.workload, "programs": c.programs, "rep_lambda": repLambda, "rep_block": repBlock, "pe_block": peBlock, "bfv_tile_col": tileCol, "order": "warmups first, then main; within each: sizes -> methods -> packings -> trials", "pilot_memstats": c.memstats, "note": "GOMAXPROCS fixed to 1 by the run script and enforced at start; sequential; fixed input repetitions, not independent inputs"}
+	runRec := bRecord{"argv": args, "boundary_version": boundaryVersion, "runtime_gomaxprocs": runtime.GOMAXPROCS(0), "runtime_numcpu": runtime.NumCPU(), "runtime_version": runtime.Version(), "go_environment": env, "build_info": build, "clock": bRecord{"source": clockSource, "frequency_hz": freq, "conversion": "integer quotient/remainder of raw ticks"}, "source_sha256": hashes, "repository_head": head, "repository_status_porcelain": status, "external_veritas": pin, "trials": c.trials, "warmups": c.warmups, "sizes": c.sizes, "methods": c.methods, "packings": c.packings, "cells": cells(c), "seed": c.seed, "pe_t": c.peT, "workload": c.workload, "programs": c.programs, "rep_lambda": repLambda, "rep_block": repBlock, "pe_block": peBlock, "bfv_tile_col": tileCol, "order": "warmups first, then main; within each: sizes -> methods -> packings -> trials", "pilot_memstats": false, "note": "GOMAXPROCS fixed to 1 by the run script and enforced at start; sequential; fixed input repetitions, not independent inputs"}
 	for name, v := range map[string]interface{}{"environment.json": meta, "commands.json": bRecord{"operator_command": meta["exact_experiment_command_operator_supplied"], "collector_argv": os.Args}, "parameters.json": params, "run.json": runRec} {
 		if e = writeNew(filepath.Join(c.out, name), v); e != nil {
 			return e

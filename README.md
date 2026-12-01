@@ -1,13 +1,12 @@
-# DataSeal Attack and Efficiency Experiments
+# Cryptanalysis of Checksum-Based Verifiable Homomorphic Encryption
 
 This repository contains the experimental implementation of ciphertext-level attacks on DataSeal and an efficiency comparison of BFV, DataSeal, the modified scheme, and VERITAS. All implementations are written in Go using Lattigo v2 with the BFV scheme.
 
 ## Requirements
 
-- Go 1.21 or later (Go 1.27.3 used for the reported experiments)
-- Windows 10 and PowerShell for experiments
-- Git Bash for building and testing on Windows
-- Network access for dependency installation
+- Go 1.21 or later
+- Bash for building and testing (Git Bash on Windows)
+- Windows PowerShell for running experiments
 
 Linux and macOS are supported for building and testing.
 
@@ -54,6 +53,8 @@ Run the following commands from the repository root in PowerShell. Use new outpu
 .\scripts\aggregate_attack.ps1 -Run out\attack
 ```
 
+The rotation counts reported in the paper represent logical rotations before synthesis, while the measured execution times include all synthesized rotations.
+
 ### Efficiency Analysis
 
 ```powershell
@@ -92,7 +93,7 @@ The `results/` directory contains raw measurements, experimental configurations,
 
 The reported experiments were conducted on an AMD Ryzen 5 2600 machine with 16 GB of RAM running Windows 10. Attack computations run serially, and efficiency experiments use `GOMAXPROCS=1`.
 
-User and host names in the stored records were anonymized, and two descriptive note strings were translated into English. Consequently, some recorded file hashes no longer match. No measured values were changed.
+Minor changes to non-experimental metadata were made during repository preparation. Consequently, some file hashes recorded during the experiments differ from those of the published files. All experimental measurements remain unchanged.
 
 ## License
 

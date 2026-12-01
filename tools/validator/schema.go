@@ -204,7 +204,7 @@ func WriteCSV(path string, rows []Record) error {
 func JSONSchema() Record {
 	properties := Record{}
 	for _, k := range fields() {
-		properties[k] = Record{"description": "Use not_measured for unavailable observations; see SCHEMA.md and offline cross-field validator."}
+		properties[k] = Record{"description": "Use not_measured for unavailable observations; see the offline cross-field validator."}
 	}
 	scalar := func(t string) Record { return Record{"anyOf": []any{Record{"type": t}, Record{"const": missing}}} }
 	for _, k := range []string{"wrong_output", "accepted", "attack_success", "precondition_satisfied", "relinearization_key_available"} {

@@ -129,7 +129,7 @@ func Hadamard(f field.Field, a, b Mat) Mat {
 
 func Square(f field.Field, a Mat) Mat { return Hadamard(f, a, a) }
 
-// MatTVec computes A^T x (length cols), used for column checksums.
+// MatTVec computes A^T x for column checksum calculations.
 func MatTVec(f field.Field, a Mat, x []uint64) []uint64 {
 	if len(x) != a.rows {
 		panic("matTvec shape mismatch")
@@ -152,40 +152,6 @@ func ColumnProducts(f field.Field, a Mat) []uint64 {
 		for j := 0; j < a.cols; j++ {
 			r[j] = f.Mul(r[j], a.At(i, j))
 		}
-	}
-	return r
-}
-
-func Rank(f field.Field, src Mat) int {
-	a := New(src.rows, src.cols)
-	copy(a.a, src.a)
-	r := 0
-	for c := 0; c < a.cols && r < a.rows; c++ {
-		piv := r
-		for piv < a.rows && a.At(piv, c) == 0 {
-			piv++
-		}
-		if piv == a.rows {
-			continue
-		}
-		if piv != r {
-			for j := 0; j < a.cols; j++ {
-				t := a.At(piv, j)
-				a.Set(piv, j, a.At(r, j))
-				a.Set(r, j, t)
-			}
-		}
-		iv := f.Inv(a.At(r, c))
-		for i := r + 1; i < a.rows; i++ {
-			mlt := f.Mul(a.At(i, c), iv)
-			if mlt == 0 {
-				continue
-			}
-			for j := c; j < a.cols; j++ {
-				a.Set(i, j, f.Sub(a.At(i, j), f.Mul(mlt, a.At(r, j))))
-			}
-		}
-		r++
 	}
 	return r
 }

@@ -31,7 +31,7 @@ func TestDecomposeRotationSumAndFailHard(t *testing.T) {
 			t.Fatalf("target 0 must be empty chain, got %v", chain)
 		}
 	}
-	// fail-hard: no generator of the needed sign, and empty generator set.
+	// Failure cases: missing rotation direction or empty generator set.
 	if _, err := DecomposeRotation(10, []int{-1, -2}); err == nil {
 		t.Fatal("expected fail-hard when only negative generators reach a positive target")
 	}
@@ -40,21 +40,19 @@ func TestDecomposeRotationSumAndFailHard(t *testing.T) {
 	}
 }
 
-// A composed rotation equals the direct rotation, including the longest chain of
-// the n=8 kernel attack.
+// Check decryption correctness of synthesized rotations for the n=8 kernel attack.
 func TestSynthesizedRotationMatchesDirectNoiseN8(t *testing.T) {
 	ctx := bfvpack.NewContext()
 	// n=8 kernel shape: honest generators of PublicMatmulRotations(8, 6) and the
 	// attack's target offsets n*Dim, -i*Dim, and 1.
 	gens := bfvpack.PublicMatmulRotations(8, 6)
 	dim := 12
-	targets := []int{1, 8 * dim} // 96
+	targets := []int{1, 8 * dim}
 	for i := 1; i < 8; i++ {
-		targets = append(targets, -i*dim) // -12,-24,...,-84
+		targets = append(targets, -i*dim)
 	}
 
-	// One key set holds generators and targets so both paths decrypt; the composed
-	// path uses only gens.
+	// Use a common key set for both paths, but restrict synthesis to gens.
 	all := append(append([]int{}, gens...), targets...)
 	k := ctx.KeyGen(bfvpack.Capability{Relin: false, Rotations: all})
 
@@ -77,7 +75,7 @@ func TestSynthesizedRotationMatchesDirectNoiseN8(t *testing.T) {
 		if err != nil {
 			t.Fatalf("target %d: synthesis failed: %v", target, err)
 		}
-		// Any differing slot, including noise corruption after a long chain, decrypts to nonzero.
+		// Check for decryption errors after rotation synthesis.
 		if !allZero(k.Decrypt(k.Sub(direct, synth))) {
 			t.Fatalf("target %d: synthesized rotation differs from direct (chain depth %d)", target, len(chain))
 		}
@@ -85,7 +83,7 @@ func TestSynthesizedRotationMatchesDirectNoiseN8(t *testing.T) {
 			maxDepth, maxTarget = len(chain), target
 		}
 	}
-	// Sanity: the deepest rotation actually moved data (not a trivial identity).
+	// Ensure the longest rotation chain produces a nontrivial rotation.
 	if allZero(k.Decrypt(k.Sub(k.RotateCols(enc, maxTarget), enc))) {
 		t.Fatalf("rotation by %d was a no-op; test would be vacuous", maxTarget)
 	}

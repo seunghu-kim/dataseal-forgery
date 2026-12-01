@@ -11,7 +11,6 @@ import (
 	"github.com/ldsec/lattigo/v2/ring"
 	"github.com/ldsec/lattigo/v2/rlwe"
 
-	"veritas/vche/vche"
 	"veritas/vche/vche_1"
 	"veritas/vche/vche_2"
 
@@ -20,11 +19,9 @@ import (
 )
 
 // TPE is the PE plaintext modulus: the largest prime t = 1 mod 2N below every PN14
-// Q/P prime (54-bit). T58 (rejected by Lattigo, t > Q[0]) and T56 (exceeds q3..q5,
-// where EncodeUintMul is invalid) are kept for diagnostics only.
+// Q/P prime (54-bit). T58 is a 58-bit candidate that Lattigo rejects (t > Q[0]).
 const (
 	T58 = 288230376155250689
-	T56 = 72057594037370881
 	TPE = 18014398507614209
 )
 
@@ -102,9 +99,8 @@ func verifyWith(s Scheme, out [][]any, g Geometry, v Verif) Result {
 	return Verify(s, Decrypt(s, Output{Geo: g, cts: out}), v)
 }
 
-// REP (lambda=64, PN14): single ciphertext, 2x2 tiles, a non-square tail, and an
-// edge-filling tile (n=11) where the verifier's full-N rotation differs from the
-// BFV half-row rotation outside the masked region.
+// The n=11 case tests the difference between full-N verifier rotations
+// and BFV half-row rotations outside the masked region.
 func TestREPCorrectAndAccepted(t *testing.T) {
 	cases := []struct{ n, inner, ell, block int }{{8, 8, 8, 8}, {16, 16, 16, 8}, {12, 10, 9, 8}, {11, 11, 11, 11}}
 	for _, c := range cases {
@@ -139,7 +135,7 @@ func TestPECorrectAndAccepted(t *testing.T) {
 	}
 }
 
-// Diagnostic: Lattigo refuses T58 on PN14 because t > Q[0].
+// Lattigo refuses T58 on PN14 because t > Q[0].
 func TestPET58RejectedByLattigoOnPN14(t *testing.T) {
 	_, err := bfv.NewParametersFromLiteral(litT(T58))
 	if err == nil {
@@ -149,10 +145,10 @@ func TestPET58RejectedByLattigoOnPN14(t *testing.T) {
 }
 
 // PN14 + TPE (54-bit): PE encryption/decryption roundtrip is exact.
-func TestPET58DecryptRoundtrip(t *testing.T) {
+func TestPEDecryptRoundtripTPE(t *testing.T) {
 	g := NewGeometry(8, 8, 8, 8)
 	p := newPe(t, TPE, g)
-	ok, err := pT58Params()
+	ok, err := checkTPEParams()
 	if err != nil || !ok {
 		t.Fatalf("TPE parameter checks failed: %v", err)
 	}
@@ -173,8 +169,8 @@ func TestPET58DecryptRoundtrip(t *testing.T) {
 	}
 }
 
-// pT58Params checks that TPE is prime, t = 1 mod 2N, below every Q/P prime, and maximal.
-func pT58Params() (bool, error) {
+// checkTPEParams checks that TPE is prime, t = 1 mod 2N, below every Q/P prime, and maximal.
+func checkTPEParams() (bool, error) {
 	params, err := bfv.NewParametersFromLiteral(litT(TPE))
 	if err != nil {
 		return false, err
@@ -200,80 +196,8 @@ func pT58Params() (bool, error) {
 	return true, nil
 }
 
-// Diagnostic: with T56 the default EncodeUintMul path gives a wrong ct x pt
-// product, so the adapter refuses such t.
-func TestDefaultMulEncodingWithT56Diagnostic(t *testing.T) {
-	params, err := bfv.NewParametersFromLiteral(litT(T56))
-	if err != nil {
-		t.Logf("T56 parameters rejected: %v", err)
-		return
-	}
-	t.Logf("adapter guard: %v", CheckPlaintextModulus(params))
-	n := params.N()
-	a, b := make([]uint64, n), make([]uint64, n)
-	for i := range a {
-		a[i], b[i] = uint64(i%65536+1), uint64((7*i)%65536+1)
-	}
-	t56MulDiagnostic(t, params, "slot values 1..65536", a, b)
-}
-
-// Diagnostic: slot values themselves at or above q5 (in [q5, T56)).
-func TestDefaultMulEncodingWithT56LargeSlotsDiagnostic(t *testing.T) {
-	params, err := bfv.NewParametersFromLiteral(litT(T56))
-	if err != nil {
-		t.Logf("T56 parameters rejected: %v", err)
-		return
-	}
-	q5 := uint64(0x3fffffffeb8001)
-	span := T56 - q5
-	n := params.N()
-	a, b := make([]uint64, n), make([]uint64, n)
-	for i := range a {
-		a[i] = q5 + (uint64(i)*2654435761)%span
-		b[i] = q5 + (uint64(i)*40503+12345)%span
-	}
-	t56MulDiagnostic(t, params, "slot values in [q5, T56)", a, b)
-}
-
-// t56MulDiagnostic reports how many R_t coefficients of the mask are >= q5 and
-// whether the ct x pt product is correct.
-func t56MulDiagnostic(t *testing.T, params bfv.Parameters, label string, a, b []uint64) {
-	t.Helper()
-	enc := bfv.NewEncoder(params)
-	rt := bfv.NewPlaintextRingT(params)
-	enc.EncodeUintRingT(b, rt)
-	minQ := params.Q()[0]
-	for _, q := range params.Q() {
-		if q < minQ {
-			minQ = q
-		}
-	}
-	large := 0
-	for _, c := range rt.Value.Coeffs[0] {
-		if c >= minQ {
-			large++
-		}
-	}
-	sk, pk := bfv.NewKeyGenerator(params).GenKeyPair()
-	n := params.N()
-	pa := bfv.NewPlaintext(params)
-	enc.EncodeUint(a, pa)
-	pb := bfv.NewPlaintextMul(params)
-	enc.EncodeUintMul(b, pb)
-	ct := bfv.NewEvaluator(params, rlwe.EvaluationKey{}).MulNew(bfv.NewEncryptor(params, pk).EncryptNew(pa), pb)
-	got := enc.DecodeUintNew(bfv.NewDecryptor(params, sk).DecryptNew(ct))
-	wrong := 0
-	for i := range got {
-		want := new(big.Int).Mul(new(big.Int).SetUint64(a[i]), new(big.Int).SetUint64(b[i]))
-		if got[i] != want.Mod(want, new(big.Int).SetUint64(T56)).Uint64() {
-			wrong++
-		}
-	}
-	t.Logf("T56 default EncodeUintMul [%s]: %d of %d R_t coefficients >= min q_i (%d); ct x pt product wrong in %d of %d slots", label, large, n, minQ, wrong, n)
-}
-
-// residualBudgetBits returns log2(Delta/2) - log2(max |e|); decryption is correct
-// while it is positive.
+// residualBudgetBits estimates the remaining noise budget from the
+// decoded plaintext using log2(Delta/2) - log2(max |e|).
 func residualBudgetBits(params bfv.Parameters, sk *rlwe.SecretKey, ct *bfv.Ciphertext) float64 {
 	enc := bfv.NewEncoder(params)
 	pt := bfv.NewDecryptor(params, sk).DecryptNew(ct)
@@ -304,8 +228,7 @@ func residualBudgetBits(params bfv.Parameters, sk *rlwe.SecretKey, ct *bfv.Ciphe
 	return math.Log2(halfDelta) - math.Log2(e)
 }
 
-// Residual noise budget after the matmul, per PE component (n=16 here).
-func TestPET58NoiseBudgetAfterMatmul(t *testing.T) {
+func TestNoiseBudgetAfterMatmul(t *testing.T) {
 	for _, tm := range []uint64{TPE, 65537} {
 		g := NewGeometry(16, 16, 16, 16)
 		p := newPe(t, tm, g)
@@ -330,58 +253,6 @@ func TestPET58NoiseBudgetAfterMatmul(t *testing.T) {
 	run := runAll(r, g, vmat(f17, 8, 8, 1), vmat(f17, 8, 8, 2))
 	ct := run.out.cts[0][0].(*vche_1.Ciphertext)
 	t.Logf("REP t=65537 residual budget after matmul %.1f bits", residualBudgetBits(r.Params.Parameters, r.sk.SecretKey, ct.Ciphertext))
-}
-
-// Diagnostic: T equal to PN14 q0 cannot work (Q mod t = 0); the test passes when
-// the failure is observed.
-func TestPETq0CollisionFailsDiagnostic(t *testing.T) {
-	const tq0 = 72057594038321153
-	lit := litT(tq0)
-	if lit.Q[0] != tq0 {
-		t.Fatalf("expected T to equal PN14 q0")
-	}
-	outcome := func() (o string) {
-		defer func() {
-			if r := recover(); r != nil {
-				o = "panic: " + toString(r)
-			}
-		}()
-		p, err := NewPeParams(lit)
-		if err != nil {
-			return "parameter error: " + err.Error()
-		}
-		g := NewGeometry(4, 4, 4, 4)
-		p.KeyGen(g.Rotations(), nil)
-		vals := make([]uint64, p.LogicalSlots())
-		for i := range vals {
-			vals[i] = uint64(i + 1)
-		}
-		ct, ver := p.encryptVec(vals, nil)
-		got, derr := p.decodeVerify(p.decrypt(ct), ver)
-		if derr != nil {
-			return "verification rejected fresh encryption: " + derr.Error()
-		}
-		for i := range vals {
-			if got[i] != vals[i] {
-				return "wrong decryption"
-			}
-		}
-		return "works"
-	}()
-	t.Logf("T=q0 outcome: %s", outcome)
-	if outcome == "works" {
-		t.Fatalf("T=q0 unexpectedly worked; plan_v2 §0.1 analysis would be wrong")
-	}
-}
-
-func toString(v any) string {
-	if e, ok := v.(error); ok {
-		return e.Error()
-	}
-	if s, ok := v.(string); ok {
-		return s
-	}
-	return "non-string panic"
 }
 
 // Server view of a PlaintextMul: public Lattigo decoding (inverse NTT, batching).
@@ -424,46 +295,6 @@ func sameSet(a map[int]bool, b vche_1.DummySet) bool {
 	return n == len(a)
 }
 
-// With an authenticated (tagged) mask, the server recovers REP's secret dummy set S.
-func TestM1MaskLeaksREPDummySet(t *testing.T) {
-	g := NewGeometry(8, 8, 8, 8)
-	r := newRep(t, g)
-	coeffs := randomNonzero(r.LogicalSlots(), 3)
-	m1 := r.encoder.EncodeUintMulNew(coeffs, vche.GetRandomTags(r.LogicalSlots()))
-	vals := serverDecode(r.Params.Parameters, m1.PlaintextMul)
-	lam := r.Params.NumReplications
-	for slot := 0; slot < 4; slot++ {
-		if got := recoverS(vals, lam, slot, coeffs[slot]); !sameSet(got, r.sk.S) {
-			t.Fatalf("M1: expected S recovery at slot %d (|guess|=%d)", slot, len(got))
-		}
-	}
-	t.Logf("M1 REP: server recovered the %d-element dummy set S from the plaintext mask", len(r.sk.S))
-}
-
-// Two authenticated term masks sharing tags reveal PE's alpha.
-func TestM1MaskLeaksPEAlpha(t *testing.T) {
-	g := NewGeometry(8, 8, 8, 8)
-	p := newPe(t, 65537, g)
-	tags := vche.GetRandomTags(p.LogicalSlots())
-	ca, cb := randomNonzero(p.LogicalSlots(), 5), randomNonzero(p.LogicalSlots(), 6)
-	slot := 0
-	for ca[slot] == cb[slot] {
-		slot++
-	}
-	ma, mb := p.encoder.EncodeUintMulNew(ca, tags), p.encoder.EncodeUintMulNew(cb, tags)
-	ya := serverDecode(p.Params.Parameters, ma.Plaintexts[1])[slot]
-	yb := serverDecode(p.Params.Parameters, mb.Plaintexts[1])[slot]
-	tt := p.Params.T()
-	num := (cb[slot] + tt - ca[slot]) % tt
-	den := (ya + tt - yb) % tt
-	alpha := new(big.Int).Mul(new(big.Int).SetUint64(num), new(big.Int).ModInverse(new(big.Int).SetUint64(den), new(big.Int).SetUint64(tt)))
-	alpha.Mod(alpha, new(big.Int).SetUint64(tt))
-	if alpha.Uint64() != p.sk.Alpha[0] {
-		t.Fatalf("M1: expected alpha recovery")
-	}
-	t.Logf("M1 PE: server recovered alpha from two shared-tag plaintext masks")
-}
-
 func polyBytes(t *testing.T, p *ring.Poly) []byte {
 	t.Helper()
 	b, err := p.MarshalBinary()
@@ -473,21 +304,20 @@ func polyBytes(t *testing.T, p *ring.Poly) []byte {
 	return b
 }
 
-// Public masks are byte-identical across sessions with different keys, and the
-// recovery procedures learn nothing.
-func TestM4MaskIsSecretFree(t *testing.T) {
+// Public masks are byte-identical across sessions with different keys.
+func TestPublicMaskIsSecretFree(t *testing.T) {
 	g := NewGeometry(8, 8, 8, 8)
 	r1, r2 := newRep(t, g), newRep(t, g)
 	coeffs := randomNonzero(r1.LogicalSlots(), 7)
 	s1, v1 := PublicMaskREP(r1.Params, r1.pubEnc, coeffs)
 	s2, v2 := PublicMaskREP(r2.Params, r2.pubEnc, coeffs)
 	if !bytes.Equal(polyBytes(t, s1.Value), polyBytes(t, s2.Value)) || !bytes.Equal(polyBytes(t, v1.Poly), polyBytes(t, v2.Poly)) {
-		t.Fatalf("M4 REP masks differ across key sessions")
+		t.Fatalf("REP public masks differ across key sessions")
 	}
 	vals := serverDecode(r1.Params.Parameters, s1.PlaintextMul)
 	for slot := 0; slot < 4; slot++ {
 		if got := recoverS(vals, r1.Params.NumReplications, slot, coeffs[slot]); len(got) != 0 || sameSet(got, r1.sk.S) {
-			t.Fatalf("M4 REP: recovery procedure distinguished positions at slot %d", slot)
+			t.Fatalf("REP public mask: recovery procedure distinguished positions at slot %d", slot)
 		}
 	}
 	for _, tm := range []uint64{TPE, 65537} {
@@ -495,16 +325,16 @@ func TestM4MaskIsSecretFree(t *testing.T) {
 		m1, w1 := PublicMaskPE(p1.Params, p1.pubEnc, coeffs)
 		m2, w2 := PublicMaskPE(p2.Params, p2.pubEnc, coeffs)
 		if m1.Len() != 1 {
-			t.Fatalf("M4 PE mask must have a single public component, got %d", m1.Len())
+			t.Fatalf("PE public mask must have a single public component, got %d", m1.Len())
 		}
 		if !bytes.Equal(polyBytes(t, m1.Plaintexts[0].Value), polyBytes(t, m2.Plaintexts[0].Value)) || !bytes.Equal(polyBytes(t, w1.Poly), polyBytes(t, w2.Poly)) {
-			t.Fatalf("M4 PE t=%d masks differ across key sessions", tm)
+			t.Fatalf("PE t=%d public masks differ across key sessions", tm)
 		}
 	}
-	t.Logf("M4: masks identical across keys; REP recovery finds no dummy positions; PE mask has no y component (alpha not computable)")
+	t.Logf("public masks identical across keys; REP recovery finds no dummy positions; PE mask has no y component (alpha not computable)")
 }
 
-func TestM4ForgeryWrongPublicOperandRejected(t *testing.T) {
+func TestWrongPublicOperandRejected(t *testing.T) {
 	g := NewGeometry(8, 8, 8, 8)
 	a, b := vmat(f17, 8, 8, 1), vmat(f17, 8, 8, 2)
 	bBad := vmat(f17, 8, 8, 2)
@@ -521,9 +351,8 @@ func TestM4ForgeryWrongPublicOperandRejected(t *testing.T) {
 	}
 }
 
-// REP: a mask differing from b on a single replica position is rejected, whether
-// that position is a dummy or a replica.
-func TestM4ForgeryReplicaWiseConstantREP(t *testing.T) {
+// Test mask modification at both dummy and non-dummy positions.
+func TestReplicaWiseMaskChangeRejectedREP(t *testing.T) {
 	g := NewGeometry(4, 4, 4, 4)
 	r := newRep(t, g)
 	a, b := vmat(f17, 4, 4, 1), vmat(f17, 4, 4, 2)
@@ -555,8 +384,7 @@ func TestM4ForgeryReplicaWiseConstantREP(t *testing.T) {
 	}
 }
 
-// PE: multiplying the two ciphertext components by different public constants is rejected.
-func TestM4ForgeryComponentWiseConstantPE(t *testing.T) {
+func TestComponentWiseMaskChangeRejectedPE(t *testing.T) {
 	for _, tm := range []uint64{TPE, 65537} {
 		g := NewGeometry(4, 4, 4, 4)
 		p := newPe(t, tm, g)

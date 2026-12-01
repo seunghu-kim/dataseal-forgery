@@ -24,8 +24,6 @@ func runWorkload(t *testing.T, workload, method, packing string, n, k int) bReco
 	return r
 }
 
-// Every workload and method at the smallest size: completed or
-// expected-unsupported, correct, accepted, valid timing.
 func TestWorkloadsInProcess(t *testing.T) {
 	methods := []string{"bfv_only", "dataseal_original", "dataseal_strengthened", "private_sketch", "veritas_rep", "veritas_pe"}
 	for _, op := range []string{"element-add", "element-square"} {
@@ -54,8 +52,7 @@ func TestWorkloadsInProcess(t *testing.T) {
 	}
 }
 
-// Tampering with the intermediate A*B1+D is rejected by the modified scheme; BFV
-// only returns a wrong result silently.
+// Test tampering with the intermediate result A*B1+D.
 func TestComposeIntermediateTamper(t *testing.T) {
 	n := 4
 	f := field.New(65537)

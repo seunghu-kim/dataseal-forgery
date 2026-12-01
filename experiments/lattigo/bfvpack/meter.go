@@ -13,8 +13,8 @@ type OperationMeter struct {
 	AttemptedRotations, CompletedRotations []int
 }
 
-// AvailableEvaluationKeys reports the key material actually present, not the
-// requested capability.
+// AvailableEvaluationKeys checks which requested evaluation keys are actually
+// present.
 func (k Keys) AvailableEvaluationKeys() Capability {
 	out := Capability{Relin: k.ek.Rlk != nil, Rotations: []int{}}
 	if k.ek.Rtks != nil {

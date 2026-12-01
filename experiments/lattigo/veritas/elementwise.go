@@ -1,7 +1,7 @@
 package veritas
 
-// Elementwise addition and squaring on a confidential n x 1 vector. Squaring is
-// ct x ct and is the only operation that needs a relinearisation key.
+// Elementwise addition and squaring on confidential n x 1 vectors.
+// A relinearization key is generated only for squaring.
 
 import (
 	"github.com/ldsec/lattigo/v2/rlwe"
@@ -10,7 +10,7 @@ import (
 	"veritas/vche/vche_2"
 )
 
-// KeyGenRelin is KeyGen with an optional relinearisation key (sub-stage relin_keygen).
+// KeyGenRelin extends KeyGen with optional relinearization key generation.
 func (r *Rep) KeyGenRelin(rotations []int, relin bool, h StageHook) {
 	var kgen vche_1.KeyGenerator
 	callHook(h, "keygen_object", func() { kgen = vche_1.NewKeyGenerator(r.Params) })
@@ -44,7 +44,6 @@ func (r *Rep) KeyGenRelin(rotations []int, relin bool, h StageHook) {
 	})
 }
 
-// KeyGenRelin for PE.
 func (p *Pe) KeyGenRelin(rotations []int, relin bool, h StageHook) {
 	var kgen vche_2.KeyGenerator
 	callHook(h, "keygen_object", func() { kgen = vche_2.NewKeyGenerator(p.Params) })
@@ -74,7 +73,7 @@ func (p *Pe) KeyGenRelin(rotations []int, relin bool, h StageHook) {
 // ElementInput is one encrypted vector and its verification state.
 type ElementInput struct{ ct, ver any }
 
-// EncryptVector encrypts the first len(v) logical slots (rest zero).
+// EncryptVector packs v into the logical slots with zero padding.
 func EncryptVector(s Scheme, v []uint64, h StageHook) ElementInput {
 	slots := make([]uint64, s.LogicalSlots())
 	copy(slots, v)
@@ -82,10 +81,9 @@ func EncryptVector(s Scheme, v []uint64, h StageHook) ElementInput {
 	return ElementInput{ct, ver}
 }
 
-// ElementResult carries the server output and verifier state of one op.
+// ElementResult holds the ciphertext, verification state, and decrypted plaintext.
 type ElementResult struct{ ct, ver, pt any }
 
-// ElementServer is the server-only operation (add | square).
 func ElementServer(s Scheme, op string, a, d ElementInput) ElementResult {
 	switch x := s.(type) {
 	case *Rep:
@@ -149,5 +147,5 @@ func ElementBytes(res ElementResult, inputs ...ElementInput) (int, int) {
 func (r *Rep) RelinKeyPresent() bool { return r.evk != nil && r.evk.Rlk != nil }
 func (p *Pe) RelinKeyPresent() bool  { return p.evk != nil && p.evk.Rlk != nil }
 
-// SwapOutputs exchanges the outputs of two programs (tamper test helper).
+// SwapOutputs is used only for tampering tests.
 func SwapOutputs(a, b *Output) { a.cts, b.cts = b.cts, a.cts }

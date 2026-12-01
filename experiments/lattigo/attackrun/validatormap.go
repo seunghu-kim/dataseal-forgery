@@ -2,10 +2,8 @@ package attackrun
 
 import "dsfgo/bfvpack"
 
-// ValidatorKeyProfile maps a key profile to the validator's evaluation_key_profile
-// category: composite -> honest_minimal, direct_index -> extended, restricted
-// profiles -> negative_control. The category cannot express the exact key set;
-// KeyProvisioningDetail records it.
+// ValidatorKeyProfile maps an internal key profile to the validator category.
+// KeyProvisioningDetail records the exact key set.
 func ValidatorKeyProfile(internal string) (string, bool) {
 	switch internal {
 	case "composite":
@@ -18,8 +16,7 @@ func ValidatorKeyProfile(internal string) (string, bool) {
 	return "", false
 }
 
-// KeyProvisioningDetail records the exact provisioned and used key sets and the
-// composition chains.
+// KeyProvisioningDetail records provisioned and used keys and rotation synthesis chains.
 func KeyProvisioningDetail(internal string, provisioned bfvpack.Capability, usedRot []int, usedRelin bool, synthChains map[int][]int) Record {
 	enum, recognized := ValidatorKeyProfile(internal)
 	okSub, extraRot, extraRelin := UsedWithinProvisioned(provisioned.Rotations, usedRot, provisioned.Relin, usedRelin)
@@ -47,7 +44,7 @@ func KeyProvisioningDetail(internal string, provisioned bfvpack.Capability, used
 	}
 }
 
-// itoa avoids importing strconv for one small use; targets are small signed ints.
+// itoa converts a small signed integer to a string.
 func itoa(x int) string {
 	if x == 0 {
 		return "0"

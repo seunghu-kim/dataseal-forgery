@@ -7,8 +7,7 @@ import (
 	"dsfgo/matrix"
 )
 
-// MatmulVerifier selects the original checks, the corrected check, or the variant
-// of DataSeal's Appendix A.
+// MatmulVerifier selects among the original, corrected, and Appendix A variants.
 type MatmulVerifier int
 
 const (
@@ -98,8 +97,10 @@ func MatmulEncode(f field.Field, a, b matrix.Mat, key MatmulKey) MatmulEncoding 
 
 func MatmulEval(f field.Field, e MatmulEncoding) matrix.Mat { return matrix.Mul(f, e.AStar, e.B) }
 
-// MatmulVerify checks C^T k = u on [C; u; v]. Original checks: also v = z.
-// Corrected check: also u = u0 and v = z. Appendix A variant: v = alpha*u.
+// MatmulVerify checks C^T k = u on [C; u; v], with additional checks:
+// Original:  v = z.
+// Corrected: u = u0 and v = z.
+// Appendix:  v = alpha*u.
 func MatmulVerify(f field.Field, cs MatmulClient, cStar matrix.Mat, mode MatmulVerifier) VerifyResult {
 	r := VerifyResult{Checks: map[string]bool{}}
 	r.ShapeOK = cStar.Rows() == cs.N+2 && cStar.Cols() == cs.Ell

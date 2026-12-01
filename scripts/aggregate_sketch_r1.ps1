@@ -1,7 +1,8 @@
-# Compares private checksums with r=1 and r=10 against DataSeal's original checks.
-# Uses sketch-r1 for r=1 and main1/main2 for r=10.
-# Includes only completed, gate-passed non-warmup trials, without outlier removal.
-# Quantiles use linear interpolation at h=(N-1)p; IQR = Q3 - Q1.
+# Compares the modified scheme (r = 1 and r = 10) with DataSeal.
+# Uses sketch-r1 for r = 1 and main1/main2 for r = 10.
+# Excludes warmup trials without outlier removal.
+# All non-warmup trials must be completed and pass the timing gate.
+# Quantiles use linear interpolation at h = (N-1)p; IQR = Q3 - Q1.
 param(
     [Parameter(Mandatory = $true)][string]$Campaign,
     [Parameter(Mandatory = $true)][string]$Main1,

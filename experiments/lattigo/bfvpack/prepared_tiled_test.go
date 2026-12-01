@@ -28,8 +28,7 @@ func TestPreparedTiledMatmul(t *testing.T) {
 			if !keys.DecryptTiled(got).Equal(want) {
 				t.Fatal("output mismatch")
 			}
-			// Program owns its public geometry; mutating the caller's offsets must not
-			// corrupt it. Cipher encryption also owns its geometry independently.
+			// Prepared programs and ciphertexts must own independent copies of the layout.
 			l.RowOffsets[1]++
 			keys.ResetCount()
 			if !keys.DecryptTiled(keys.ServerTiledMatmul(in, prep)).Equal(want) {

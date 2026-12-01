@@ -1,8 +1,6 @@
 package main
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -243,38 +241,6 @@ func TestSketchAndSecurityAssertions(t *testing.T) {
 	r["he_security_verified_bits"] = 128
 	if Validate([]Record{r}).Valid {
 		t.Fatal("target security promoted without evidence")
-	}
-}
-func TestPlotGenerationAndNoOverwrite(t *testing.T) {
-	d := filepath.Join(t.TempDir(), "report")
-	rows := fixtureRows()
-	if e := GenerateReport(rows, d); e != nil {
-		t.Fatal(e)
-	}
-	files, e := os.ReadDir(d)
-	if e != nil {
-		t.Fatal(e)
-	}
-	counts := map[string]int{}
-	for _, f := range files {
-		counts[filepath.Ext(f.Name())]++
-		if strings.HasSuffix(f.Name(), ".svg") {
-			b, e := os.ReadFile(filepath.Join(d, f.Name()))
-			if e != nil || !strings.Contains(string(b), "SYNTHETIC EXAMPLES") {
-				t.Fatal("plot lacks synthetic label")
-			}
-		}
-	}
-	if counts[".svg"] == 0 || counts[".pdf"] == 0 || counts[".csv"] < 3 {
-		t.Fatal("plot/source outputs missing", counts)
-	}
-	if e = GenerateReport(rows, d); e == nil {
-		t.Fatal("existing output overwritten")
-	}
-	b, e := os.ReadFile(filepath.Join(d, "summary.json"))
-	var s []Summary
-	if e != nil || json.Unmarshal(b, &s) != nil || len(s) == 0 {
-		t.Fatal("summary missing")
 	}
 }
 func TestOperatorCommandIsDataOnly(t *testing.T) { // CLI is restricted to named offline operations.

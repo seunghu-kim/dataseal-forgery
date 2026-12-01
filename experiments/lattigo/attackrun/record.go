@@ -74,7 +74,7 @@ func requirements(t task) (bfvpack.Capability, []int, []int, bool, bool) {
 		cap.Rotations = unique(append(append([]int{}, honest...), attack...))
 		cap.Relin = honestRelin || attackRelin || t.Scenario == "selective_scaling"
 	}
-	// Key profiles take their key set from provision.go, independent of scenario.
+	// Key profiles are independent of the attack scenario.
 	switch t.Profile {
 	case "composite":
 		cap = CompositeCapability(t.Size.D, t.Size.Ell)
@@ -137,8 +137,7 @@ func baseRecord(s schema, c Config, t task, machine, metadata string) Record {
 	}
 	r["measurement_clock"] = attackClockInfo()
 	r["timing_boundary_version"] = "A-attack-QPC-v1"
-	// evaluation_key_profile carries the validator's category; the profile name is
-	// kept separately.
+	// Store the internal profile name separately from the validator category.
 	r["internal_evaluation_key_profile"] = t.Profile
 	if enum, ok := ValidatorKeyProfile(t.Profile); ok {
 		r["evaluation_key_profile"] = enum
@@ -281,8 +280,7 @@ func emitVerifierRecords(common Record, verifiers []string, sharedNS int64, now 
 	return nil
 }
 
-// referenceKernel checks h != 0 and k^T h = 0 on client plaintext: an eligibility
-// check, not part of the attack.
+// referenceKernel checks h != 0 and k^T h = 0 on client plaintext, outside the attack.
 func referenceKernel(f field.Field, x inputs, n int) ([]uint64, bool, uint64) {
 	w := matrix.MatTVec(f, x.A, x.K)
 	h := make([]uint64, n)

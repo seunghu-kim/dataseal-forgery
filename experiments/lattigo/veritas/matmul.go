@@ -1,11 +1,9 @@
 // Package veritas adapts the official VERITAS REP (vche_1) and PE (vche_2)
-// encodings, imported unchanged, to multiplication by a public matrix and to
-// elementwise addition and squaring.
+// implementations to public matrix multiplication and elementwise operations.
 //
-// The public matrix is multiplied as an unauthenticated public mask: the official
-// MulScalar extended to a per-slot vector, with no secret key material. Packing is
-// row-major with stride equal to the block size, tiled as
-// C[I][J] = sum_K A[I][K]*B[K][J].
+// Public masks extend scalar multiplication to per-slot coefficients without
+// using secret key material. Matrices use row-major packing and tiled
+// multiplication: C[I][J] = sum_K A[I][K]*B[K][J].
 package veritas
 
 import (
@@ -22,10 +20,10 @@ import (
 	"dsfgo/matrix"
 )
 
-// ProgramOps are the server operation counts of one matmul evaluation.
+// ProgramOps holds the logical operation counts for one matrix multiplication.
 type ProgramOps struct{ Rotate, MulPt, Add int }
 
-// StageHook wraps fn as a named sub-stage. A nil hook runs fn directly.
+// StageHook wraps an operation for sub-stage timing.
 type StageHook func(name string, fn func())
 
 func callHook(h StageHook, name string, fn func()) {
@@ -36,8 +34,7 @@ func callHook(h StageHook, name string, fn func()) {
 	h(name, fn)
 }
 
-// Scheme is implemented by Rep and Pe; its methods are unexported so only this
-// package can implement it.
+// Scheme defines the common interface for REP and PE.
 type Scheme interface {
 	Name() string
 	LogicalSlots() int
@@ -53,12 +50,10 @@ type Scheme interface {
 	decodeVerify(pt, verif any) ([]uint64, error)
 }
 
-// PublicMaskEncoding names the only encoding path used for public masks.
 const PublicMaskEncoding = "lattigo bfv Encoder.EncodeUintMul (EncodeUintRingT -> RingTToMul)"
 
-// CheckPlaintextModulus requires t below every Q and P prime, as in every official
-// VERITAS example: RingTToMul copies coefficients into each q_i level without
-// reduction.
+// CheckPlaintextModulus requires t below every Q/P prime because RingTToMul
+// copies coefficients into each q_i level without modular reduction.
 func CheckPlaintextModulus(params bfv.Parameters) error {
 	for _, q := range append(append([]uint64{}, params.Q()...), params.P()...) {
 		if params.T() >= q {
@@ -130,7 +125,7 @@ func (r *Rep) KeyGen(rotations []int, h StageHook) {
 func (r *Rep) Name() string      { return "veritas_rep" }
 func (r *Rep) LogicalSlots() int { return r.Params.NSlots }
 
-// EvalKeyBytes is the serialized size of the rotation keys given to the server.
+// EvalKeyBytes returns the serialized size of the rotation keys only.
 func (r *Rep) EvalKeyBytes() int {
 	if r.evk == nil || r.evk.Rtks == nil {
 		return 0
@@ -352,8 +347,7 @@ func uniformOff(total, tile int) []int {
 
 func offLen(off []int, i int) int { return off[i+1] - off[i] }
 
-// NewGeometry builds the geometry for an n x inner by inner x ell product
-// (block >= n gives one ciphertext).
+// NewGeometry defines the tiling for an n x inner by inner x ell product.
 func NewGeometry(n, inner, ell, block int) Geometry {
 	if block > n && block > inner && block > ell {
 		block = maxInt3(n, inner, ell)
@@ -466,8 +460,7 @@ func Prepare(s Scheme, g Geometry, b matrix.Mat) Program {
 	return p
 }
 
-// Input is the client upload: one ciphertext per tile [i][k] and the verifier's
-// verification polynomials.
+// Input holds encrypted tiles [i][k] and client-side verification polynomials.
 type Input struct {
 	Geo  Geometry
 	cts  [][]any
@@ -566,7 +559,7 @@ func verifBlock(s Scheme, v any, terms []maskTerm) any {
 	return acc
 }
 
-// Verifier is stage S7: verifier-side evolution mirroring Server.
+// Verifier is stage S7: mirrors server operations on the verification state.
 func Verifier(s Scheme, in Input, p Program) Verif {
 	g := p.Geo
 	out := Verif{vers: make([][]any, g.IBlocks())}
@@ -588,7 +581,6 @@ func Verifier(s Scheme, in Input, p Program) Verif {
 	return out
 }
 
-// Decrypted holds decrypted output tiles (stage S8 result).
 type Decrypted struct {
 	Geo Geometry
 	pts [][]any
@@ -606,15 +598,14 @@ func Decrypt(s Scheme, o Output) Decrypted {
 	return d
 }
 
-// Result is the verified, reassembled n x ell output.
 type Result struct {
 	Out      matrix.Mat
 	Accepted bool
 	Errors   []string // per rejected tile, "tile(i,j): message"
 }
 
-// Verify is stage S9: official verification and decoding per tile; acceptance is
-// the AND over tiles.
+// Verify is stage S9: verification and decoding using the official implementation.
+// All output tiles must pass verification.
 func Verify(s Scheme, d Decrypted, v Verif) Result {
 	g := d.Geo
 	res := Result{Out: matrix.New(g.N, g.Ell), Accepted: true}
@@ -661,6 +652,5 @@ func CiphertextBytes(tiles [][]any) int {
 	return total
 }
 
-// InputCiphertexts / OutputCiphertexts expose tiles for size accounting.
 func (in Input) InputCiphertexts() [][]any  { return in.cts }
 func (o Output) OutputCiphertexts() [][]any { return o.cts }

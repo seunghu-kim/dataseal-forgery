@@ -89,5 +89,4 @@ func TestServerHasNoKeyOrSketch(t *testing.T) {
 	if len(sv.Inputs) != 1 {
 		t.Fatal("server should hold one input")
 	}
-	// Server type has no K/W field at all (compile-time guarantee); runtime: only Inputs.
 }
